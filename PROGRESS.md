@@ -37,7 +37,7 @@ Updated: 2026-12-22. Target branch: main. Application version: 0.2.0.
 - Application version bumped to `0.2.0`; package metadata and `mire` console entry point provided.
 - 28 standard-library unit/integration tests cover validation, matching, storage, deletion, SQL-like input, database diagnostics, symlink handling, schema compatibility, threshold edge cases, and CLI flows.
 - Existing C++17/CMake target remains a build smoke test with CTest.
-- GitHub Actions CI covers Python 3.11/3.12/3.13 on Ubuntu and Windows and a C++17 build/CTest job.
+- GitHub Actions CI covers Python 3.11/3.12/3.13 on Ubuntu and Windows, package installation and console-command checks on each matrix combination, and a C++17 build/CTest job.
 - CodeQL workflows analyze Python and C++ on pushes, pull requests, and a weekly schedule.
 - README, SECURITY.md, architecture docs, changelog, `.env.example`, `.gitignore`, PLAN.md, and PROGRESS.md updated.
 
@@ -66,16 +66,17 @@ Commits created for this work (chronological order):
 - `c47685a551932459acd3d14d7f646e2235401370` — add cross-platform testing and CodeQL.
 - `ed043821ef3dad64c6c0f97c35cf628526d21e99` — repair an escaped newline fixture and ensure SQLite test connections close on Windows.
 - `d5a465815972aa56e5dddd0b56d6a9f7efef247c` — configure CodeQL's supported Python and C++ build modes.
+- `07afd1223d990499979c7ad886248a2e4ddfba3f` — validate package installation in CI and refresh plan/progress.
 
 Remote checks:
-- GitHub Actions CI run `51086191204` passed all seven jobs: six Python/OS matrix combinations and C++17 build/CTest.
-- GitHub Actions CodeQL run `51086191069` passed both language analyses: Python and C++.
-- The first expanded matrix exposed two genuine test issues. They were corrected and the subsequent seven-job matrix passed.
+- GitHub Actions CI run `51086984701` for commit `07afd122` passed all seven jobs: Python 3.11, 3.12, and 3.13 on Ubuntu and Windows, plus C++17 build/CTest.
+- The install job ran `python -m pip install .`, `mire --version`, and `mire --help` successfully in all six Python/OS combinations.
+- GitHub Actions CodeQL run `51086984699` for commit `07afd122` passed both analyses: Python and C++.
+- The first expanded cross-platform matrix exposed two genuine test issues: a literal newline in a test fixture and an SQLite connection left open in a Windows test. Both were corrected before the successful run.
 - The first CodeQL configuration was rejected because Python does not support CodeQL autobuild. Python was changed to build mode none and C++ retained autobuild; the subsequent analysis passed.
 
 ## Remaining limitations
 
-- The CI workflow is being extended to test installation of the built package and the console command, in addition to module-level tests. Its result will be recorded after the latest commit runs.
 - A fresh local git clone could not be completed because the execution container could not resolve github.com; hosted GitHub Actions checkout succeeded.
 - The backup branch exists, but no backup tag or release tag was created because the connector has no tag/release write operation.
 - No hosted deployment was created. The product is a local CLI; production access controls, encryption, audit, retention, incident response, legal review, and independent operational approval are not implemented.
@@ -83,4 +84,4 @@ Remote checks:
 
 ## Next steps
 
-Complete package-install CI verification, then leave the project local-only until the security and governance production gates in PLAN.md and SECURITY.md are independently completed.
+Keep the project local-only until the security and governance production gates in PLAN.md and SECURITY.md are independently completed. A future operational deployment must be designed and reviewed with the responsible legal, privacy, security, and operational stakeholders.

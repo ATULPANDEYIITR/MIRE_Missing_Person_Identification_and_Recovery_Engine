@@ -23,12 +23,11 @@ MIRE is a privacy-conscious, local-first tool for recording missing-person repor
 - [x] 28 unit/integration tests cover validation, matching, persistence, deletion, diagnostics, security edge cases, and CLI workflows.
 - [x] Existing C++17/CMake target builds and passes CTest.
 - [x] Python wheel builds and installs into an isolated target; the installed CLI version/help commands pass locally.
-- [x] GitHub Actions matrix passes Python 3.11, 3.12, and 3.13 on Linux and Windows; C++17 build/CTest passes.
+- [x] GitHub Actions matrix passes Python 3.11, 3.12, and 3.13 on Linux and Windows; package installation and the installed console script pass on all six combinations; C++17 build/CTest passes.
 - [x] CodeQL analysis for Python and C++ completes successfully.
 - [x] README, architecture, security policy, changelog, environment example, ignore rules, plan, and progress documentation are maintained.
 - [x] No secrets or real-person records were introduced; no paid service or runtime dependency was added.
-- [ ] Verify the latest CI run after the additional package-install check.
-- [ ] Fresh local clone and install verification remains blocked by this execution environment's inability to resolve github.com; GitHub Actions performs repository checkout successfully.
+- [ ] Fresh local clone and install verification remains blocked by this execution environment's inability to resolve github.com; hosted GitHub Actions performs repository checkout successfully.
 - [ ] Release/backup tags could not be created with the available GitHub operations. The backup branch exists at the original commit.
 
 ## Prioritized milestones
@@ -36,7 +35,7 @@ MIRE is a privacy-conscious, local-first tool for recording missing-person repor
 1. **P0 — Scope and safety boundaries:** complete for a synthetic-data prototype.
 2. **P1 — Core local workflow:** complete.
 3. **P2 — Verification:** local unit/integration, package build/install, and C++ tests pass; remote cross-platform matrix and CodeQL pass.
-4. **P3 — Delivery:** source, docs, CI, and CodeQL are on main; package-install CI check is being added.
+4. **P3 — Delivery:** source, docs, package-install CI, and CodeQL are committed to main.
 5. **P4 — Operational production gate:** not complete and must not be bypassed. Requires jurisdiction-specific legal/privacy review, authenticated role-based access, encryption at rest and in transit, managed keys, audited access, tested retention/deletion, incident response, independent security review, operational ownership, and validated human-review procedures. It also requires a reviewed threat model, backup policy, and recovery plan.
 
 ## Known environment limitations
