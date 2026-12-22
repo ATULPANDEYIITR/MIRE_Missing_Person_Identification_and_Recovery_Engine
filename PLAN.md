@@ -21,11 +21,11 @@ MIRE is a privacy-conscious, local-first tool for recording missing-person repor
 - [x] Match ranking is deterministic, explainable, bounded to 0–100, and explicitly non-conclusive.
 - [x] Unit and integration tests cover validation, matching, persistence, deletion, and CLI flows (18 tests pass locally).
 - [x] Existing C++17/CMake build remains valid and has a CTest smoke test.
-- [x] CI workflow is configured for Python 3.11–3.13 and a C++17 build/CTest run; the latest verified workflow run passed.
+- [x] CI workflow is configured for Python 3.11–3.13 and a C++17 build/CTest run; GitHub Actions run #3 passed all four jobs.
 - [x] README, architecture, security, changelog, environment example, and ignore rules explain setup, configuration, limits, and operations.
 - [x] PLAN.md and PROGRESS.md record completed prototype work and remaining production gates.
 - [x] No secrets or real personal records were found in the changes; no external service or paid dependency was introduced.
-- [x] Verified changes and CI configuration are committed to the remote default branch; GitHub Actions run #2 passed all four jobs.
+- [x] Verified changes and CI configuration are committed to the remote default branch; GitHub Actions run #3 passed all four jobs.
 - [ ] Fresh-clone verification was not possible because the execution environment could not resolve github.com.
 
 ## Prioritized milestones
@@ -33,7 +33,7 @@ MIRE is a privacy-conscious, local-first tool for recording missing-person repor
 1. **P0 — Scope and safeguards:** complete.
 2. **P1 — Core workflow:** complete.
 3. **P2 — Verification:** 18 local unit/integration tests and the C++ build/CTest pass.
-4. **P3 — Delivery:** implementation, documentation, and remote CI are complete; final progress refresh is being recorded.
+4. **P3 — Delivery:** implementation, documentation, and remote CI are complete.
 5. **P4 — Production gate (not claimable by this prototype):** before real-world deployment, require jurisdiction-specific legal/privacy review, authenticated role-based access, encryption at rest and in transit, key management, audited access, retention/deletion policy, incident response, operational ownership, independent security testing, and validated human-review procedures.
 
 ## Remaining environment limitations

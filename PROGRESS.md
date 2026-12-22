@@ -57,8 +57,9 @@ Work started: 2026-12-22. Target branch: `main`.
 - `de277a61b6b1f9dd7d397560bcc2d564ad698cc0` — `feat: add local case and sighting triage workflow`.
 - `1fdacf5fd68c2106326e191bbdd19d35a9d6d7b8` — `ci: add Python matrix and C++ build verification`.
 - `6486c6c59eff823216df88125fcbda0063c5bc81` — `docs: document setup, privacy boundaries, and project status`.
-- Verified remote compare from the original baseline: four fast-forward commits ahead, zero behind. The tree contains all application, test, CI, and documentation files.
-- GitHub Actions run #2 for commit `6486c6c59eff823216df88125fcbda0063c5bc81` completed successfully. All four jobs passed: Python 3.11, Python 3.12, Python 3.13, and C++17 build/CTest.
+- `c8350b5aade536c0a41d65f1369b0a6ffa99b0de` — `docs: record final verification and remaining limitations`.
+- Verified remote compare from the original baseline: five fast-forward commits ahead, zero behind. The tree contains all application, test, CI, and documentation files.
+- GitHub Actions run #3 for commit `c8350b5aade536c0a41d65f1369b0a6ffa99b0de` completed successfully. All four jobs passed: Python 3.11, Python 3.12, Python 3.13, and C++17 build/CTest.
 
 ## Remaining limitations
 
