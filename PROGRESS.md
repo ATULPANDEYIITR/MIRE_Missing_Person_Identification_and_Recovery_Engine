@@ -2,72 +2,85 @@
 
 ## Session status
 
-Work started: 2026-12-22. Target branch: `main`.
+Updated: 2026-12-22. Target branch: main. Application version: 0.2.0.
 
 ## Repository baseline
 
-- Original default-branch commit: `dbd42df8b97802368f4ed3f7a329e879217965a9` (`Initialize project structure`).
-- Original tree: five files; no application workflows, tests, dependency manifest, detailed README, issues, pull requests, or releases.
-- Baseline Python entry point and C++17 executable both ran successfully in the local test environment.
-- No real-person data or credentials were found in the inspected starter files.
+- Original default-branch commit: `dbd42df8b97802368f4ed3f7a329e879217965a9` (Initialize project structure).
+- Original tree contained five starter files; no application workflows, tests, dependency manifest, useful README, issues, pull requests, or releases.
+- Baseline Python entry point and C++17 executable were smoke-tested before changes.
 
 ## Access and backup
 
 - GitHub connection reports admin and push permission on the repository.
-- Created backup branch `backup-before-agent` at the original commit; verified it still points to `dbd42df8b97802368f4ed3f7a329e879217965a9`.
-- The connected GitHub operations do not expose a tag-creation action; tag `backup-before-agent` was therefore not created.
-- Branch-protection inspection returned 403 (resource not accessible to this integration); fast-forward pushes to `main` succeeded.
-- Local clone was blocked because this execution environment could not resolve github.com. Remote changes use authenticated GitHub Git-data operations; local verification uses a reconstructed working tree. This is not a fresh-clone verification.
+- Backup branch `backup-before-agent` was created at the original commit and verified unchanged.
+- Available GitHub connector has no tag or release creation operation; neither the requested backup tag nor a release tag was created.
+- Branch-protection inspection returned 403 (not accessible to this integration). All updates to main were successful fast-forward pushes with expected-SHA checks.
+- Local clone was blocked by DNS resolution for github.com. Source was reconstructed for local verification and remote repository operations were performed through the authenticated GitHub connection. GitHub Actions checked out the repository successfully on its hosted runners.
 
-## Decisions
+## Project decisions and safeguards
 
-- Use Python standard-library modules and SQLite for a local-first demonstrator; do not add paid services or network dependencies.
-- Treat candidate matches as review suggestions only.
-- Do not use face recognition, biometric identification, live tracking, public search, or automated identity decisions.
-- Age is an explicit operator-entered signal. The description field is free text and must be limited by the operator to non-sensitive clothing, carried items, and observable context; the software cannot semantically enforce this.
-- The prototype is not approved for real-person operational data: it does not implement user authentication or database encryption.
+- Keep MIRE local-first, dependency-light, and based on Python standard library plus SQLite.
+- Use synthetic records only. Do not use MIRE 0.2.0 with real missing-person or sighting data.
+- Matching is a review aid, not identity verification. Never use candidate scores as a basis to identify, contact, detain, or take action against a person.
+- The model uses explicit operator-entered age, location text, chronology, and operator-provided descriptions; it does not use names or images and does not perform biometric analysis.
+- Free-text descriptions must be limited by the operator to non-sensitive clothing, carried items, and observable context. The software cannot semantically enforce this.
+- Authentication, authorization, at-rest encryption, managed keys, audit, retention automation, incident response, legal/privacy approval, and operational controls remain mandatory production gates.
 
 ## Implemented
 
-- Python CLI for case intake, sighting intake, listing, candidate ranking, and explicit deletion.
-- Input validation for required fields, text length, control characters, age bounds, and ISO dates.
-- SQLite persistence with parameterized SQL, transaction rollback, date indexes, foreign-key enforcement, and attempted POSIX file mode `0600`.
-- Deterministic 0–100 match ranking with visible age, location, chronology, and description components; all candidate output requires human review.
-- 18 standard-library unit/integration tests covering validation, matching, storage, deletion, SQL-like input, and CLI workflows.
-- C++17/CMake smoke target with CTest.
-- Python package metadata and wheel packaging; no third-party runtime dependencies.
-- GitHub Actions matrix for Python 3.11, 3.12, and 3.13 plus C++17 build/CTest.
-- README, architecture, security policy, changelog, `.env.example`, `.gitignore`, PLAN.md, and this progress file.
+- Python CLI for case registration, sighting registration, listing, candidate matching, explicit deletion, and `doctor` database diagnostics.
+- Input checks for required fields, maximum lengths, control characters, selected bidirectional formatting controls, age bounds, real ISO dates, and finite match thresholds.
+- SQLite persistence using parameterized queries and transaction handling; foreign keys, indexes, schema versioning, integrity checks, and secure-delete behavior enabled.
+- Database files are created with mode `0600` before schema initialization on POSIX systems; existing files are restricted before opening, and symlink/non-regular file paths are rejected. Newly created directories use mode `0700`. Windows ACLs are not modified or assessed.
+- Match output provides raw score components, percentage of weighted signal inputs available, and explicit missing-signal reasons.
+- Application version bumped to `0.2.0`; package metadata and `mire` console entry point provided.
+- 28 standard-library unit/integration tests cover validation, matching, storage, deletion, SQL-like input, database diagnostics, symlink handling, schema compatibility, threshold edge cases, and CLI flows.
+- Existing C++17/CMake target remains a build smoke test with CTest.
+- GitHub Actions CI covers Python 3.11/3.12/3.13 on Ubuntu and Windows and a C++17 build/CTest job.
+- CodeQL workflows analyze Python and C++ on pushes, pull requests, and a weekly schedule.
+- README, SECURITY.md, architecture docs, changelog, `.env.example`, `.gitignore`, PLAN.md, and PROGRESS.md updated.
 
 ## Local verification
 
-- `python -m unittest discover -s tests -v`: 18 passed.
+- `python -m unittest discover -s tests -v`: 28 tests passed.
 - `python -m compileall -q mire main.py tests`: passed.
-- `python -m pip wheel --no-deps --no-build-isolation .`: wheel built successfully.
-- Installed wheel into a separate target directory and ran `python -m mire --version`: passed (`MIRE 0.1.0`).
+- `python -m pip wheel --no-deps --no-build-isolation .`: built `mire_missing_person_recovery_engine-0.2.0-py3-none-any.whl`.
+- Installed the built wheel into an isolated target and ran the installed `mire --version` and `mire --help`: passed.
 - `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`: passed.
 - `cmake --build build --parallel`: passed.
 - `ctest --test-dir build --output-on-failure`: 1/1 passed.
-- GitHub Actions workflow YAML parsed locally.
-- Common token/private-key pattern scan: no findings.
+- Sample synthetic database diagnostic: SQLite integrity `ok`, schema version `1`, POSIX file mode `0600`, parent directory mode `0700`.
 
-## Remote commits and CI
+## Remote commits and verification
 
-- `dd9efaaa79f0b1f79ce116186cf77e09e4a92bbd` — `docs: define MIRE implementation plan and progress`.
-- `de277a61b6b1f9dd7d397560bcc2d564ad698cc0` — `feat: add local case and sighting triage workflow`.
-- `1fdacf5fd68c2106326e191bbdd19d35a9d6d7b8` — `ci: add Python matrix and C++ build verification`.
-- `6486c6c59eff823216df88125fcbda0063c5bc81` — `docs: document setup, privacy boundaries, and project status`.
-- `c8350b5aade536c0a41d65f1369b0a6ffa99b0de` — `docs: record final verification and remaining limitations`.
-- Verified remote compare from the original baseline: five fast-forward commits ahead, zero behind. The tree contains all application, test, CI, and documentation files.
-- GitHub Actions run #3 for commit `c8350b5aade536c0a41d65f1369b0a6ffa99b0de` completed successfully. All four jobs passed: Python 3.11, Python 3.12, Python 3.13, and C++17 build/CTest.
+Commits created for this work (chronological order):
+
+- `dd9efaaa79f0b1f79ce116186cf77e09e4a92bbd` — define implementation plan.
+- `de277a61b6b1f9dd7d397560bcc2d564ad698cc0` — implement local case and sighting workflow.
+- `1fdacf5fd68c2106326e191bbdd19d35a9d6d7b8` — add initial Python/C++ CI.
+- `6486c6c59eff823216df88125fcbda0063c5bc81` — complete project documentation.
+- `c8350b5aade536c0a41d65f1369b0a6ffa99b0de` — record initial final verification.
+- `8c65c4e0b5a1e5fbaadc396385cae2105adfbd7b` — refresh progress documentation.
+- `5a2c43d93b9971639d4f541cf697abb662034b57` — harden local storage and expose match signal coverage.
+- `c47685a551932459acd3d14d7f646e2235401370` — add cross-platform testing and CodeQL.
+- `ed043821ef3dad64c6c0f97c35cf628526d21e99` — repair an escaped newline fixture and ensure SQLite test connections close on Windows.
+- `d5a465815972aa56e5dddd0b56d6a9f7efef247c` — configure CodeQL's supported Python and C++ build modes.
+
+Remote checks:
+- GitHub Actions CI run `51086191204` passed all seven jobs: six Python/OS matrix combinations and C++17 build/CTest.
+- GitHub Actions CodeQL run `51086191069` passed both language analyses: Python and C++.
+- The first expanded matrix exposed two genuine test issues. They were corrected and the subsequent seven-job matrix passed.
+- The first CodeQL configuration was rejected because Python does not support CodeQL autobuild. Python was changed to build mode none and C++ retained autobuild; the subsequent analysis passed.
 
 ## Remaining limitations
 
-- Fresh-clone verification could not be completed because the local environment could not resolve github.com.
-- The connected GitHub operations do not expose tag creation. The backup branch exists, but the requested backup tag and any release tag were not created.
-- No hosted deployment was created. Authentication, authorization, encryption, managed keys, tamper-evident audit, retention automation, incident response, legal/privacy approval, and operational oversight remain production gates.
-- The current tool is a local prototype for synthetic data only; do not use it to store or process real-person records.
+- The CI workflow is being extended to test installation of the built package and the console command, in addition to module-level tests. Its result will be recorded after the latest commit runs.
+- A fresh local git clone could not be completed because the execution container could not resolve github.com; hosted GitHub Actions checkout succeeded.
+- The backup branch exists, but no backup tag or release tag was created because the connector has no tag/release write operation.
+- No hosted deployment was created. The product is a local CLI; production access controls, encryption, audit, retention, incident response, legal review, and independent operational approval are not implemented.
+- MIRE 0.2.0 is a synthetic-data prototype only, not a production-ready missing-person recovery service.
 
 ## Next steps
 
-No application-code changes remain in the current prototype scope. Any real-world use requires completion and independent review of the production gates in PLAN.md and SECURITY.md. A future operator should also verify setup from a fresh clone in an environment with GitHub network access.
+Complete package-install CI verification, then leave the project local-only until the security and governance production gates in PLAN.md and SECURITY.md are independently completed.

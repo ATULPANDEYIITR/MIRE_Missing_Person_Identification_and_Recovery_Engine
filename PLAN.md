@@ -7,37 +7,41 @@ MIRE is a privacy-conscious, local-first tool for recording missing-person repor
 ## Scope and safety boundaries
 
 - Provide a dependency-light Python CLI and SQLite storage for local case and sighting records.
-- Validate and normalize all user input; use parameterized SQL and stable opaque record IDs.
+- Validate and normalize user input; use parameterized SQL and stable opaque record IDs.
 - Rank possible matches using disclosed signals: age proximity, location-token overlap, chronology, and operator-provided description overlap. Description text must be limited to non-sensitive clothing, carried items, and observable context.
-- Show score components/reasons and require human review. A score must never be treated as proof of identity.
+- Show score components, signal coverage, and missing inputs; require human review. Scores and coverage are not identity or confidence claims.
 - Do not implement face recognition, biometric identification, public exposure of records, live tracking, or automatic case closure.
-- Do not use real missing-person records in tests or examples. The default implementation is local-only and does not provide authentication or database encryption.
+- Use synthetic records only. The application does not provide authentication, role-based access, database encryption, managed key storage, or an audited operational process.
 
 ## Definition of done
 
-- [x] Python package and CLI implement case intake, sighting intake, listing, candidate matching, and deliberate deletion.
-- [x] Validation covers required text, length limits, control characters, age bounds, and ISO dates.
-- [x] SQLite uses parameterized statements, foreign-key enforcement, indexes, transactions, and restrictive POSIX database-file permissions where supported.
-- [x] Match ranking is deterministic, explainable, bounded to 0–100, and explicitly non-conclusive.
-- [x] Unit and integration tests cover validation, matching, persistence, deletion, and CLI flows (18 tests pass locally).
-- [x] Existing C++17/CMake build remains valid and has a CTest smoke test.
-- [x] CI workflow is configured for Python 3.11–3.13 and a C++17 build/CTest run; GitHub Actions run #3 passed all four jobs.
-- [x] README, architecture, security, changelog, environment example, and ignore rules explain setup, configuration, limits, and operations.
-- [x] PLAN.md and PROGRESS.md record completed prototype work and remaining production gates.
-- [x] No secrets or real personal records were found in the changes; no external service or paid dependency was introduced.
-- [x] Verified changes and CI configuration are committed to the remote default branch; GitHub Actions run #3 passed all four jobs.
-- [ ] Fresh-clone verification was not possible because the execution environment could not resolve github.com.
+- [x] Python 3.11+ package and CLI implement case intake, sighting intake, listing, candidate matching, deletion, and database diagnostics.
+- [x] Validation covers required text, field length, control characters, selected bidirectional formatting controls, age bounds, ISO dates, and finite score thresholds.
+- [x] SQLite uses parameterized statements, transactions, foreign-key enforcement, indexes, schema versioning, secure-delete behavior, and integrity diagnostics.
+- [x] New POSIX database files are created with owner-only mode before SQLite initialization; existing files are restricted before opening; database symlink paths are rejected.
+- [x] Candidate ranking is deterministic, explainable, bounded to 0–100, reports missing signal coverage, and requires human review.
+- [x] 28 unit/integration tests cover validation, matching, persistence, deletion, diagnostics, security edge cases, and CLI workflows.
+- [x] Existing C++17/CMake target builds and passes CTest.
+- [x] Python wheel builds and installs into an isolated target; the installed CLI version/help commands pass locally.
+- [x] GitHub Actions matrix passes Python 3.11, 3.12, and 3.13 on Linux and Windows; C++17 build/CTest passes.
+- [x] CodeQL analysis for Python and C++ completes successfully.
+- [x] README, architecture, security policy, changelog, environment example, ignore rules, plan, and progress documentation are maintained.
+- [x] No secrets or real-person records were introduced; no paid service or runtime dependency was added.
+- [ ] Verify the latest CI run after the additional package-install check.
+- [ ] Fresh local clone and install verification remains blocked by this execution environment's inability to resolve github.com; GitHub Actions performs repository checkout successfully.
+- [ ] Release/backup tags could not be created with the available GitHub operations. The backup branch exists at the original commit.
 
 ## Prioritized milestones
 
-1. **P0 — Scope and safeguards:** complete.
-2. **P1 — Core workflow:** complete.
-3. **P2 — Verification:** 18 local unit/integration tests and the C++ build/CTest pass.
-4. **P3 — Delivery:** implementation, documentation, and remote CI are complete.
-5. **P4 — Production gate (not claimable by this prototype):** before real-world deployment, require jurisdiction-specific legal/privacy review, authenticated role-based access, encryption at rest and in transit, key management, audited access, retention/deletion policy, incident response, operational ownership, independent security testing, and validated human-review procedures.
+1. **P0 — Scope and safety boundaries:** complete for a synthetic-data prototype.
+2. **P1 — Core local workflow:** complete.
+3. **P2 — Verification:** local unit/integration, package build/install, and C++ tests pass; remote cross-platform matrix and CodeQL pass.
+4. **P3 — Delivery:** source, docs, CI, and CodeQL are on main; package-install CI check is being added.
+5. **P4 — Operational production gate:** not complete and must not be bypassed. Requires jurisdiction-specific legal/privacy review, authenticated role-based access, encryption at rest and in transit, managed keys, audited access, tested retention/deletion, incident response, independent security review, operational ownership, and validated human-review procedures. It also requires a reviewed threat model, backup policy, and recovery plan.
 
-## Remaining environment limitations
+## Known environment limitations
 
-- The local container could not clone GitHub because DNS resolution for github.com failed. Remote repository work and verification were performed through the authenticated GitHub connection, but a fresh local clone was not verified.
-- The available GitHub connection does not expose tag creation. The `backup-before-agent` branch was created, but no backup or release tag was created.
-- Branch-protection metadata could not be read by the integration (403). Fast-forward updates to `main` succeeded.
+- The local container could not resolve github.com, so a fresh local git clone was unavailable. All remote file and commit operations were verified through the authenticated GitHub connection; GitHub Actions successfully checked out the repository on its hosted runners.
+- The available GitHub connector exposes branch operations but no tag/release creation action. The `backup-before-agent` branch exists, but a `backup-before-agent` tag and release tag are not present.
+- Branch-protection metadata returned 403 from the integration. Fast-forward updates to main succeeded; branch-protection settings were not changed.
+- No hosted deployment is configured. This remains a local CLI prototype and is not approved for real-person records.
