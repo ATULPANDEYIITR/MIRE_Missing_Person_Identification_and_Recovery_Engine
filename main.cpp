@@ -1,8 +1,7 @@
 #include <iostream>
 
 int main() {
-    std::cout << "MIRE_Missing_Person_Identification_and_Recovery_Engine" << std::endl;
-    std::cout << "Project initialized successfully." << std::endl;
-
+    std::cout << "MIRE C++17 build smoke test passed.\n";
+    std::cout << "The local case and sighting workflow is provided by the Python CLI.\n";
     return 0;
 }

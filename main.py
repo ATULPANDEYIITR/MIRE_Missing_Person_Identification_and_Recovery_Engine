@@ -1,10 +1,7 @@
-"""
-MIRE_Missing_Person_Identification_and_Recovery_Engine
-"""
+"""Compatibility entry point for the MIRE command-line application."""
 
-def main():
-    print("Project initialized successfully.")
+from mire.cli import main
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
