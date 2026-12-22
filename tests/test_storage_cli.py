@@ -95,8 +95,11 @@ class StoreTests(unittest.TestCase):
 
     def test_newer_database_schema_is_rejected(self) -> None:
         newer = Path(self.temp_dir.name) / "newer.sqlite3"
-        with sqlite3.connect(newer) as connection:
+        connection = sqlite3.connect(newer)
+        try:
             connection.execute("PRAGMA user_version = 999")
+        finally:
+            connection.close()
         with self.assertRaisesRegex(sqlite3.DatabaseError, "newer than supported"):
             Store(newer)
 

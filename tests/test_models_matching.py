@@ -34,8 +34,7 @@ class ValidationTests(unittest.TestCase):
     def test_control_character_is_rejected(self) -> None:
         with self.assertRaises(ValidationError):
             validate_case_input(
-                name="Ada
-Other", age=None, last_seen_date="2026-01-02",
+                name="Ada\nOther", age=None, last_seen_date="2026-01-02",
                 last_seen_location="New Delhi",
             )
 
