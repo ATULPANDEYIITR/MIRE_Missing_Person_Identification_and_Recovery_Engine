@@ -34,7 +34,15 @@ class ValidationTests(unittest.TestCase):
     def test_control_character_is_rejected(self) -> None:
         with self.assertRaises(ValidationError):
             validate_case_input(
-                name="Ada\nOther", age=None, last_seen_date="2026-01-02",
+                name="Ada
+Other", age=None, last_seen_date="2026-01-02",
+                last_seen_location="New Delhi",
+            )
+
+    def test_directional_formatting_control_is_rejected(self) -> None:
+        with self.assertRaises(ValidationError):
+            validate_case_input(
+                name="Ada‮Other", age=None, last_seen_date="2026-01-02",
                 last_seen_location="New Delhi",
             )
 
@@ -49,6 +57,13 @@ class ValidationTests(unittest.TestCase):
     def test_invalid_calendar_date_is_rejected(self) -> None:
         with self.assertRaises(ValidationError):
             validate_sighting_input(sighted_at="2026-02-30", location="New Delhi")
+
+    def test_text_length_limit_is_enforced(self) -> None:
+        with self.assertRaises(ValidationError):
+            validate_case_input(
+                name="A" * 121, age=None, last_seen_date="2026-01-02",
+                last_seen_location="New Delhi",
+            )
 
 
 class MatchingTests(unittest.TestCase):
@@ -70,6 +85,7 @@ class MatchingTests(unittest.TestCase):
         result = score_candidate(self.case, sighting)
         self.assertGreater(result["score"], 50)
         self.assertLessEqual(result["score"], 100)
+        self.assertEqual(result["coverage_percent"], 100)
         self.assertTrue(result["review_required"])
         self.assertTrue(result["reasons"])
         self.assertEqual(sum(result["components"].values()), result["score"])
@@ -101,6 +117,16 @@ class MatchingTests(unittest.TestCase):
         result = score_candidate(self.case, sighting)
         self.assertEqual(result["score"], 0)
         self.assertTrue(result["review_required"])
+
+    def test_coverage_discloses_missing_optional_signals(self) -> None:
+        sighting = {
+            "observed_age": None, "sighted_at": "2026-01-02",
+            "location": "New Delhi railway station", "description": "",
+        }
+        result = score_candidate(self.case, sighting)
+        self.assertEqual(result["coverage_percent"], 40)
+        self.assertEqual(result["missing_signals"], ["age", "description"])
+        self.assertTrue(any("coverage: 40%" in reason.lower() for reason in result["reasons"]))
 
 
 if __name__ == "__main__":

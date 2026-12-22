@@ -2,15 +2,17 @@
 
 MIRE is a **local-first case and sighting triage prototype**. It records missing-person cases and observations in a local SQLite database, then ranks possible case-to-sighting candidates using explainable, non-biometric text and chronology signals. Every candidate requires independent human review.
 
-> **Important safety notice:** MIRE 0.1 is not an official missing-person system and is not approved for real-person operational data. It has no user authentication, role-based access, or database encryption. Use synthetic data only until the production gates in `PLAN.md` are completed and independently reviewed. A score is not proof of identity.
+> **Important safety notice:** MIRE 0.2 is not an official missing-person system and is not approved for real-person operational data. It has no user authentication, role-based access, or database encryption. Use synthetic data only until the production gates in `PLAN.md` are completed and independently reviewed. A score is not proof of identity.
 
 ## Features
 
 - Record and list missing-person case references.
 - Record and list sighting references.
-- Rank possible sightings for a selected case with visible score components.
+- Rank possible sightings for a selected case with visible score components and signal coverage.
+- Check SQLite integrity and local database file permissions with `doctor`.
 - Delete a case or sighting by its opaque reference, with explicit confirmation.
-- Validate text lengths, control characters, age ranges, and ISO calendar dates.
+- Validate text lengths, control characters, directional formatting controls, age ranges, and ISO calendar dates.
+- Create SQLite files with owner-only POSIX permissions before schema initialization, reject database-file symbolic links, and enable SQLite secure-delete behavior.
 - Store data locally in SQLite using parameterized SQL and transactions.
 - Run without third-party runtime packages or network access.
 
@@ -46,17 +48,17 @@ Linux/macOS:
 
 ```bash
 export MIRE_DB_PATH="$PWD/data/mire.sqlite3"
-python -m mire list-cases
+python -m mire doctor
 ```
 
 PowerShell:
 
 ```powershell
 $env:MIRE_DB_PATH = "$PWD/data/mire.sqlite3"
-python -m mire list-cases
+python -m mire doctor
 ```
 
-`.env.example` documents the variable but is not loaded automatically. Ensure the database directory is access-controlled and excluded from backups or repositories that are not approved to hold its contents. MIRE attempts to set the database file to owner-only permissions on POSIX systems; it does not configure Windows ACLs or encrypt the database.
+`.env.example` documents the variable but is not loaded automatically. MIRE attempts to create a new parent directory with mode `0700` and the database file with mode `0600` on POSIX systems. An existing database is restricted to mode `0600` before SQLite opens it. Windows ACLs are not changed or assessed; review them separately. `doctor` reports database integrity and filesystem permission information but is not a security certification.
 
 ## Usage
 
@@ -90,13 +92,19 @@ python -m mire --db ./data/mire.sqlite3 list-cases
 python -m mire --db ./data/mire.sqlite3 list-sightings
 ```
 
+Check the database:
+
+```bash
+python -m mire --db ./data/mire.sqlite3 doctor
+```
+
 Rank possible observations for one case using the case UUID printed at intake:
 
 ```bash
 python -m mire --db ./data/mire.sqlite3 match --case-id YOUR_CASE_UUID --min-score 25
 ```
 
-The score is a heuristic from 0 to 100, not a confidence probability. Review original information and follow the applicable official process. Never identify, contact, detain, or otherwise act on a person solely because of a MIRE score.
+Each candidate displays a raw heuristic score and **signal coverage**. Coverage is the percentage of weighted inputs that could be compared. Missing ages or descriptions lower coverage; the raw score is not recalculated into a probability. Neither score nor coverage is a confidence estimate. Review original information and follow the applicable official process. Never identify, contact, detain, or otherwise act on a person solely because of a MIRE score.
 
 Delete records deliberately:
 
@@ -114,6 +122,8 @@ python -m mire --db ./data/mire.sqlite3 delete-sighting --sighting-id YOUR_SIGHT
 | Chronology | 10 | Whether the observation date follows the last-seen date and by how long |
 | Description overlap | 35 | Jaccard overlap of description tokens |
 
+The score is additive and bounded from 0 to 100. Signal coverage reports the sum of the weights for signals with comparable values, also expressed as a percentage of 100. Age and description are optional, so coverage can be below 100%. A missing signal contributes no points and is explicitly reported. Coverage is a completeness indicator, not a confidence score.
+
 Age is used as an explicit, operator-entered coarse signal. MIRE does not accept images or run face recognition, biometric analysis, medical inference, or other identity inference. Description fields are free text: operators must restrict them to non-sensitive clothing, carried items, and observable context. Input validation cannot determine whether free text contains sensitive or biometric details. Missing or inaccurate inputs can produce false positives and false negatives. The model has not been validated for operational use.
 
 ## Tests and build
@@ -122,6 +132,7 @@ Run the Python unit and integration suite using only the standard library:
 
 ```bash
 python -m unittest discover -s tests -v
+python -m compileall -q mire main.py tests
 ```
 
 Run the optional C++17 build smoke test:
@@ -132,7 +143,7 @@ cmake --build build --parallel
 ctest --test-dir build --output-on-failure
 ```
 
-GitHub Actions runs the Python suite on Python 3.11, 3.12, and 3.13, plus the C++17 build and CTest smoke test.
+GitHub Actions runs the Python suite on Python 3.11, 3.12, and 3.13 across Linux and Windows, plus the C++17 build and CTest smoke test. A separate CodeQL workflow scans the Python and C++ sources.
 
 ## Architecture
 
@@ -140,14 +151,16 @@ See [docs/architecture.md](docs/architecture.md) for the data flow, scoring mode
 
 ## Deployment
 
-There is no hosted deployment configuration. MIRE 0.1 is a local CLI and intentionally exposes no network endpoint. Do not deploy it as a public service or use shared cloud storage for its database. A production deployment requires the security and governance controls listed in `PLAN.md` and `SECURITY.md`.
+There is no hosted deployment configuration. MIRE 0.2 is a local CLI and intentionally exposes no network endpoint. Do not deploy it as a public service or use shared cloud storage for its database. A production deployment requires the security and governance controls listed in `PLAN.md` and `SECURITY.md`.
 
 ## Troubleshooting
 
 - **`python: No module named mire`**: run the command from the repository root, or install the package with `python -m pip install .`.
+- **`Database path must not be a symbolic link`**: choose a regular database file path rather than a symlink.
 - **`Case reference was not found`**: copy the full UUID printed by `add-case`; references are exact.
 - **Invalid date**: use a real calendar date in `YYYY-MM-DD` format; future dates are rejected.
 - **Database cannot be opened**: check the parent directory exists and the current OS user can read/write it.
+- **Doctor warns about the parent directory**: restrict access to the database directory using the current operating system's permissions or ACLs.
 - **No candidate appears**: lower `--min-score` to inspect more candidates, while retaining independent human review. A low score does not establish that a sighting is unrelated.
 
 ## Project status

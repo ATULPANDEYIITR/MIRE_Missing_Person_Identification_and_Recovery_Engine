@@ -16,7 +16,10 @@ from .storage import Store
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mire",
-        description="Local missing-person case and sighting triage; candidate results require human review.",
+        description=(
+            "Local missing-person case and sighting triage; "
+            "candidate results require human review."
+        ),
     )
     parser.add_argument("--db", help="SQLite database path (or set MIRE_DB_PATH).")
     parser.add_argument("--version", action="version", version=f"MIRE {__version__}")
@@ -37,6 +40,7 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("list-cases", help="List locally stored case references.")
     commands.add_parser("list-sightings", help="List locally stored sighting references.")
+    commands.add_parser("doctor", help="Check SQLite integrity and local file permissions.")
 
     match = commands.add_parser("match", help="Rank possible sightings for one case.")
     match.add_argument("--case-id", required=True)
@@ -50,6 +54,28 @@ def _parser() -> argparse.ArgumentParser:
     delete_sighting.add_argument("--sighting-id", required=True)
     delete_sighting.add_argument("--confirm", action="store_true", help="Confirm permanent deletion.")
     return parser
+
+
+def _run_doctor(store: Store) -> int:
+    report = store.diagnostics()
+    print(f"SQLite integrity: {report['integrity']}")
+    print(f"Schema version: {report['schema_version']}")
+    if report["permissions_assessed"]:
+        print(
+            f"Database file permissions: {report['database_mode']} "
+            f"({'restricted' if report['database_private'] else 'WARNING'})"
+        )
+        print(
+            f"Parent directory permissions: {report['directory_mode']} "
+            f"({'restricted' if report['directory_private'] else 'review recommended'})"
+        )
+    else:
+        print("Filesystem permissions: not assessed; review the operating-system ACLs.")
+
+    print("Operational status: prototype only; not approved for real-person records.")
+    if report["integrity"] != "ok" or report["database_private"] is False:
+        return 1
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -95,15 +121,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(
                     f"{record['id']} | {record['sighted_at']} | age {age} | {record['location']}"
                 )
+        elif args.command == "doctor":
+            return _run_doctor(store)
         elif args.command == "match":
-            if not 0 <= args.min_score <= 100:
-                raise MireError("Minimum score must be between 0 and 100.")
             results = store.match_case(args.case_id, minimum_score=args.min_score)
             if not results:
                 print("No candidates met the requested score threshold.")
             for result in results:
                 print(
                     f"Candidate {result['sighting_id']} | score {result['score']}/100 | "
+                    f"signal coverage {result['coverage_percent']}% | "
                     f"{result['sighted_at']} | {result['location']}"
                 )
                 for reason in result["reasons"]:

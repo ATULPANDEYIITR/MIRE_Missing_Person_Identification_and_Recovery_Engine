@@ -2,14 +2,16 @@ from __future__ import annotations
 
 import contextlib
 import io
+import math
 import os
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 
 from mire.cli import main
 from mire.errors import NotFoundError, ValidationError
-from mire.storage import Store
+from mire.storage import SCHEMA_VERSION, Store
 
 
 class StoreTests(unittest.TestCase):
@@ -35,6 +37,7 @@ class StoreTests(unittest.TestCase):
         matches = self.store.match_case(case["id"], minimum_score=1)
         self.assertEqual(matches[0]["sighting_id"], sighting["id"])
         self.assertTrue(matches[0]["review_required"])
+        self.assertEqual(matches[0]["coverage_percent"], 100)
 
     def test_invalid_input_is_not_persisted(self) -> None:
         with self.assertRaises(ValidationError):
@@ -71,9 +74,51 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(NotFoundError):
             self.store.match_case("unknown-reference")
 
+    def test_schema_version_and_integrity_are_reported(self) -> None:
+        report = self.store.diagnostics()
+        self.assertEqual(report["schema_version"], SCHEMA_VERSION)
+        self.assertEqual(report["integrity"], "ok")
+
+    def test_secure_delete_is_enabled_on_connections(self) -> None:
+        with self.store._connection() as connection:
+            enabled = connection.execute("PRAGMA secure_delete").fetchone()[0]
+        self.assertEqual(enabled, 1)
+
+    def test_existing_database_is_restricted_before_use(self) -> None:
+        existing = Path(self.temp_dir.name) / "existing.sqlite3"
+        existing.touch()
+        if os.name == "posix":
+            existing.chmod(0o644)
+        Store(existing)
+        if os.name == "posix":
+            self.assertEqual(existing.stat().st_mode & 0o777, 0o600)
+
+    def test_newer_database_schema_is_rejected(self) -> None:
+        newer = Path(self.temp_dir.name) / "newer.sqlite3"
+        with sqlite3.connect(newer) as connection:
+            connection.execute("PRAGMA user_version = 999")
+        with self.assertRaisesRegex(sqlite3.DatabaseError, "newer than supported"):
+            Store(newer)
+
+    def test_minimum_score_rejects_nan_and_boolean(self) -> None:
+        for bad_value in (math.nan, math.inf, -math.inf, True, -1, 101, 10**10000):
+            with self.subTest(value=bad_value):
+                with self.assertRaises(ValidationError):
+                    self.store.match_case("unknown", minimum_score=bad_value)
+
     @unittest.skipUnless(os.name == "posix", "POSIX permission check")
     def test_database_file_is_owner_only(self) -> None:
         self.assertEqual(self.database.stat().st_mode & 0o777, 0o600)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX symbolic-link check")
+    def test_database_symbolic_link_is_rejected(self) -> None:
+        target = Path(self.temp_dir.name) / "target.sqlite3"
+        target.write_bytes(b"not a database")
+        link = Path(self.temp_dir.name) / "link.sqlite3"
+        link.symlink_to(target)
+        with self.assertRaisesRegex(OSError, "symbolic link"):
+            Store(link)
+        self.assertEqual(target.read_bytes(), b"not a database")
 
 
 class CliTests(unittest.TestCase):
@@ -109,6 +154,7 @@ class CliTests(unittest.TestCase):
         code, output, error = self.run_cli(["match", "--case-id", case_id])
         self.assertEqual((code, error), (0, ""))
         self.assertIn("Human review required", output)
+        self.assertIn("signal coverage", output)
         self.assertIn("Candidate", output)
 
     def test_delete_requires_explicit_confirmation(self) -> None:
@@ -120,6 +166,12 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("--confirm", error)
         self.assertEqual(len(Store(self.database).list_cases()), 1)
+
+    def test_doctor_reports_healthy_synthetic_database(self) -> None:
+        code, output, error = self.run_cli(["doctor"])
+        self.assertEqual((code, error), (0, ""))
+        self.assertIn("SQLite integrity: ok", output)
+        self.assertIn("Operational status: prototype only", output)
 
 
 if __name__ == "__main__":

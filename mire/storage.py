@@ -2,32 +2,53 @@
 
 from __future__ import annotations
 
+import math
 import os
 import sqlite3
+import stat
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
-from .errors import NotFoundError
+from .errors import NotFoundError, ValidationError
 from .matching import score_candidate
 from .models import validate_case_input, validate_sighting_input
 
+SCHEMA_VERSION = 1
+
 
 class Store:
-    """Small SQLite repository; callers must protect the database file."""
+    """Small SQLite repository for a single local operating-system account."""
 
     def __init__(self, database_path: str | os.PathLike[str]) -> None:
         self.database_path = Path(database_path).expanduser()
-        self.database_path.parent.mkdir(parents=True, exist_ok=True)
+        self.database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self._prepare_database_file()
         self._initialize()
-        if os.name == "posix":
+
+    def _prepare_database_file(self) -> None:
+        """Create or restrict the database before SQLite writes schema data."""
+        try:
+            metadata = self.database_path.lstat()
+        except FileNotFoundError:
+            flags = os.O_CREAT | os.O_EXCL | os.O_RDWR
             try:
-                self.database_path.chmod(0o600)
-            except OSError:
-                # File permissions depend on the host filesystem and user rights.
-                pass
+                descriptor = os.open(self.database_path, flags, 0o600)
+            except FileExistsError:
+                metadata = self.database_path.lstat()
+            else:
+                os.close(descriptor)
+                return
+
+        if stat.S_ISLNK(metadata.st_mode):
+            raise OSError("Database path must not be a symbolic link.")
+        if not stat.S_ISREG(metadata.st_mode):
+            raise OSError("Database path must refer to a regular file.")
+        if os.name == "posix":
+            # Restrict an existing database before opening it through SQLite.
+            os.chmod(self.database_path, 0o600, follow_symlinks=False)
 
     @contextmanager
     def _connection(self) -> Iterator[sqlite3.Connection]:
@@ -35,6 +56,7 @@ class Store:
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 5000")
+        connection.execute("PRAGMA secure_delete = ON")
         try:
             yield connection
             connection.commit()
@@ -46,6 +68,12 @@ class Store:
 
     def _initialize(self) -> None:
         with self._connection() as connection:
+            current_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            if current_version > SCHEMA_VERSION:
+                raise sqlite3.DatabaseError(
+                    f"Database schema version {current_version} is newer than supported "
+                    f"version {SCHEMA_VERSION}. Upgrade MIRE before opening this database."
+                )
             connection.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS cases (
@@ -73,6 +101,8 @@ class Store:
                     ON sightings(sighted_at);
                 """
             )
+            if current_version == 0:
+                connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
     @staticmethod
     def _now() -> str:
@@ -175,13 +205,52 @@ class Store:
             )
         return cursor.rowcount == 1
 
-    def match_case(self, case_id: str, *, minimum_score: float = 0) -> list[dict[str, Any]]:
+    def diagnostics(self) -> dict[str, Any]:
+        """Return non-sensitive database integrity and filesystem diagnostics."""
+        with self._connection() as connection:
+            integrity = str(connection.execute("PRAGMA quick_check").fetchone()[0])
+            version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+
+        report: dict[str, Any] = {
+            "integrity": integrity,
+            "schema_version": version,
+            "permissions_assessed": os.name == "posix",
+            "database_private": None,
+            "database_mode": None,
+            "directory_private": None,
+            "directory_mode": None,
+        }
+        if os.name == "posix":
+            database_mode = stat.S_IMODE(self.database_path.lstat().st_mode)
+            directory_mode = stat.S_IMODE(self.database_path.parent.stat().st_mode)
+            report.update(
+                database_private=(database_mode & 0o077) == 0,
+                database_mode=f"{database_mode:04o}",
+                directory_private=(directory_mode & 0o077) == 0,
+                directory_mode=f"{directory_mode:04o}",
+            )
+        return report
+
+    def match_case(
+        self, case_id: str, *, minimum_score: float = 0
+    ) -> list[dict[str, Any]]:
+        if isinstance(minimum_score, bool) or not isinstance(minimum_score, (int, float)):
+            raise ValidationError("Minimum score must be a finite number between 0 and 100.")
+        try:
+            normalized_minimum = float(minimum_score)
+        except (OverflowError, ValueError):
+            raise ValidationError(
+                "Minimum score must be a finite number between 0 and 100."
+            ) from None
+        if not math.isfinite(normalized_minimum) or not 0 <= normalized_minimum <= 100:
+            raise ValidationError("Minimum score must be a finite number between 0 and 100.")
+
         case = self.get_case(case_id)
         sightings = self.list_sightings()
         results: list[dict[str, Any]] = []
         for sighting in sightings:
             assessment = score_candidate(case, sighting)
-            if assessment["score"] >= minimum_score:
+            if assessment["score"] >= normalized_minimum:
                 results.append(
                     {
                         "sighting_id": sighting["id"],
@@ -189,6 +258,9 @@ class Store:
                         "location": sighting["location"],
                         "score": assessment["score"],
                         "components": assessment["components"],
+                        "coverage_percent": assessment["coverage_percent"],
+                        "available_signals": assessment["available_signals"],
+                        "missing_signals": assessment["missing_signals"],
                         "reasons": assessment["reasons"],
                         "review_required": True,
                     }

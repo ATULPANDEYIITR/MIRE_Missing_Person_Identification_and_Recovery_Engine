@@ -13,6 +13,13 @@ MAX_LOCATION_LENGTH = 160
 MAX_DESCRIPTION_LENGTH = 1_000
 MAX_AGE = 120
 
+# Directional formatting marks can make otherwise similar text display in a
+# misleading order. ZWJ/ZWNJ are intentionally not blocked because they are
+# required by some writing systems.
+_BIDI_FORMATTING_CONTROLS = frozenset(
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
 
 def _clean_text(
     value: Any,
@@ -31,6 +38,8 @@ def _clean_text(
         raise ValidationError(f"{field} must be {maximum} characters or fewer.")
     if any(unicodedata.category(character) == "Cc" for character in cleaned):
         raise ValidationError(f"{field} must not contain control characters.")
+    if any(character in _BIDI_FORMATTING_CONTROLS for character in cleaned):
+        raise ValidationError(f"{field} must not contain bidirectional formatting controls.")
     return cleaned
 
 
